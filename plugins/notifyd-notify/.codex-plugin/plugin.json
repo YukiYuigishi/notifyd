@@ -1,0 +1,18 @@
+{
+  "name": "notifyd-notify",
+  "version": "0.1.0",
+  "description": "Send concise agent notifications through a notifyd HTTP endpoint.",
+  "author": {
+    "name": "Local developer"
+  },
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "Notifyd Notify",
+    "shortDescription": "Send agent notifications through notifyd.",
+    "longDescription": "Adds the notifyd-notify skill for sending authenticated completion, failure, and action-needed notifications.",
+    "developerName": "Local developer",
+    "category": "Productivity",
+    "capabilities": [],
+    "defaultPrompt": "Use the notifyd-notify skill to send a concise task notification."
+  }
+}
