@@ -12,9 +12,12 @@ Codex / Claude Code / OpenCode / CI / scripts
                     | HTTPS + Bearer token
                     v
                  notifyd
-                    |
-                    | Discord Webhook
-                    v
+                /      \
+               /        \
+              v          ^ HTTPS Interactions
+       Discord Webhook   Discord App/Bot
+              \          /
+               v        ^
                  Discord
 ```
 
@@ -29,6 +32,7 @@ Cloudflare Workers上で動作させる。
 * APIキーによって通知権限を制限する
 * AIエージェントから簡単に利用できる
 * Discord固有の処理を通知元から隠蔽する
+* DiscordのSlash Command・ボタン・モーダルから限定的なフィードバックを受け取る
 * 小さく、statelessで、運用がほぼ不要なサービスにする
 
 ---
@@ -37,8 +41,6 @@ Cloudflare Workers上で動作させる。
 
 初期バージョンでは以下を扱わない。
 
-* Discord Bot
-* Discordからの操作
 * Discordメッセージの読み取り
 * タスク管理
 * Agent orchestration
@@ -273,11 +275,15 @@ Discord向けpayloadは`notifyd`側で生成する。
 ```text
 GET  /health
 POST /v1/notify
+POST /v1/discord/interactions
 ```
 
 `/health`には認証を要求しない。
 
 `/v1/*`には認証middlewareを適用する。
+
+`/v1/discord/interactions`はDiscordの署名検証を使用するため、
+通常のBearer token middlewareの対象外とする。
 
 概念的には以下の形にする。
 
@@ -315,6 +321,20 @@ Bearer tokenを検証する。
 初期バージョンでは単一tokenでよい。
 
 複数クライアントごとのtoken管理は必要になってから追加する。
+
+## Discord interactions
+
+Discord App/Botからのフィードバックは、常時Gateway接続ではなくHTTP
+Interactions Endpointで受け取る。
+
+受信対象は初期段階では以下に限定する。
+
+* Slash Command
+* Message Component（ボタン、selectなど）
+* Modal Submit
+
+`X-Signature-Ed25519`と`X-Signature-Timestamp`をDiscord Applicationの
+Public Keyで検証する。通常のチャンネルメッセージは読み取らない。
 
 ---
 
@@ -634,8 +654,6 @@ GitHub Actions
 * 通知履歴
 * request署名
 * Cloudflare Access
-* Discord Bot
-* Discordからの双方向操作
 
 MVPには含めない。
 
