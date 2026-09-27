@@ -35,18 +35,8 @@ raise SystemExit(0 if any(item.get("root") == root for item in data.get("marketp
   codex plugin marketplace add "$marketplace_root"
 fi
 
-plugins_json=$(codex plugin list --json)
-if python3 -c '
-import json
-import sys
+# Run even when already installed so an updated source version is refreshed.
+codex plugin add "${plugin_name}@${marketplace_name}"
 
-plugin_id = sys.argv[1]
-data = json.load(sys.stdin)
-raise SystemExit(0 if any(item.get("pluginId") == plugin_id and item.get("installed") for item in data.get("installed", [])) else 1)
-' "${plugin_name}@${marketplace_name}" <<<"$plugins_json"; then
-  echo "${plugin_name}@${marketplace_name} is already installed."
-else
-  codex plugin add "${plugin_name}@${marketplace_name}"
-fi
-
-echo "Installed ${plugin_name}@${marketplace_name} from ${repo_root}."
+echo "Installed or refreshed ${plugin_name}@${marketplace_name} from ${repo_root}."
+echo '更新したスキルを利用するには、新しいCodexスレッドを開始してください。'

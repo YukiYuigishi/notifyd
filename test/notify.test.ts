@@ -104,6 +104,48 @@ describe('routing and authentication', () => {
 })
 
 describe('notification validation', () => {
+  it.each(['webhook', 'bot'])(
+    'preserves Japanese, line breaks and escaped text for %s delivery',
+    async (transport) => {
+      const summary =
+        '実装が完了しました。\n\n確認結果:\n- テスト: 成功\n- "引用符"とO\'Reilly、C:\\reports、文字としての\\nも保持'
+      const response = await app.fetch(
+        new Request('https://notifyd.test/v1/notify', {
+          method: 'POST',
+          headers: {
+            Authorization: 'Bearer test-token',
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            status: 'success',
+            project: 'notifyd',
+            title: '日本語・改行の確認',
+            summary,
+          }),
+        }),
+        {
+          ...bindings,
+          ...(transport === 'bot'
+            ? { DISCORD_BOT_TOKEN: 'bot-token', DISCORD_CHANNEL_ID: '123' }
+            : {}),
+        },
+      )
+
+      expect(response.status).toBe(204)
+      expect(discordFetch).toHaveBeenCalledTimes(1)
+      const [url, init] = discordFetch.mock.calls[0] as [string, RequestInit]
+      expect(url).toBe(
+        transport === 'bot'
+          ? 'https://discord.com/api/v10/channels/123/messages'
+          : webhookUrl,
+      )
+      expect(JSON.parse(init.body as string).embeds[0]).toMatchObject({
+        title: '✅ 日本語・改行の確認',
+        description: summary,
+      })
+    },
+  )
+
   it('accepts a valid request and sends the Discord embed', async () => {
     const response = await notifyRequest(validNotification)
 

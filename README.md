@@ -38,8 +38,8 @@ curl -X POST https://notifyd.example.com/v1/notify \
   -d '{
     "status": "success",
     "project": "paper-translator",
-    "title": "Issue #42 implementation completed",
-    "summary": "PDFのページ順序処理を修正し、テストを追加した。",
+    "title": "Issue #42 の実装が完了しました",
+    "summary": "PDFのページ順序処理を修正しました。\n\n確認結果:\n- 回帰テスト: 成功\n- ページ順序: 正常",
     "url": "https://github.com/example/example/issues/42",
     "source": "codex"
   }'
@@ -48,6 +48,8 @@ curl -X POST https://notifyd.example.com/v1/notify \
 成功時は`204 No Content`を返します。`status`には`success`、`needs_action`、`failure`、`info`を指定できます。`summary`、`url`、`source`は任意です。URLはHTTPまたはHTTPSのみ許可します。
 
 入力はnotifyd側でDiscord Embedへ変換され、Discordのmentionは無効化されます。
+
+`summary`内の`\n`は改行、`\n\n`は空行として扱われ、箇条書きにも使えます。`\\n`では文字としての「\n」になるので二重エスケープしないでください。動的な本文は`JSON.stringify`や`jq --arg`でJSON化すると、改行・引用符・バックスラッシュを安全に扱えます。
 
 ## Secrets
 
@@ -79,6 +81,8 @@ pnpm cf-typegen
 ```sh
 ./scripts/install-notifyd-skill.sh
 ```
+
+導入済みの場合も、更新したリポジトリで同じスクリプトを再実行すると配布バージョンを取り込みます。新しいスレッドで更新後のスキルを利用してください。[通知スキル](plugins/notifyd-notify/skills/notifyd-notify/SKILL.md)には、日本語・改行・添付・確認ボタンの送信例と使い分けを記載しています。
 
 通知を送る側の環境変数を、Codexを起動するシェルで設定します。
 
@@ -134,7 +138,7 @@ JSON形式の通知に加えて、`multipart/form-data`を受け付けます。`
 ```sh
 curl --fail-with-body "$NOTIFYD_URL/v1/notify" \
   -H "Authorization: Bearer $NOTIFYD_API_TOKEN" \
-  -F 'payload={"status":"success","project":"notifyd","title":"Build completed","source":"github-actions","metadata":{"environment":"production","workflow":"build","run_id":"12345","commit":"abc123"}}' \
+  -F 'payload={"status":"success","project":"notifyd","title":"ビルドが完了しました","summary":"ビルドとテストが成功しました。\n詳細は添付をご確認ください。","source":"github-actions","metadata":{"environment":"production","workflow":"build","run_id":"12345","commit":"abc123"}}' \
   -F 'files=@report.txt;type=text/plain'
 ```
 

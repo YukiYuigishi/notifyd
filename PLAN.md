@@ -10,7 +10,7 @@ on the Worker. TypeScript, Hono, pnpm, Biome, Vitest and Wrangler are the stack.
 
 - Webhook MVP and portable notification Plugin are implemented (001–003).
 - Discord HTTP interactions (004) and Bot delivery / sender hardening (005) are
-  implemented, reviewed and locally verified (71 Worker tests).
+  implemented, reviewed and locally verified (73 Worker tests).
 - Current decisions, verification and remaining work: [integration issue](issues/006-004-005-integration.md).
 - Existing uncommitted edits in 004 and the untracked 005 issue are preserved
   separately from implementation commits.
@@ -23,6 +23,9 @@ on the Worker. TypeScript, Hono, pnpm, Biome, Vitest and Wrangler are the stack.
   passed. The user also confirmed acknowledgement, attachment/feedback modal and
   `/notifyd` behavior in Discord; deployment and live verification are complete:
   [Bot production activation](issues/008-bot-production-activation.md).
+- [Notification skill refresh](issues/009-notification-skill-japanese-multiline.md)
+  is complete: Japanese/multiline examples, current API guidance and local plugin
+  reinstall verified. The installer refreshes existing installations.
 
 ## API and delivery
 

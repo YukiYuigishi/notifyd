@@ -1,3 +1,3 @@
 interface:
   display_name: "Notifyd Notify"
-  short_description: "Send concise notifications through notifyd"
+  short_description: "notifydで完了・失敗・要対応を通知。改行・添付にも対応"

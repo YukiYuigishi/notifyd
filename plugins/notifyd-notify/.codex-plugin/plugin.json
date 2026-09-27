@@ -1,18 +1,18 @@
 {
   "name": "notifyd-notify",
-  "version": "0.1.0",
-  "description": "Send concise agent notifications through a notifyd HTTP endpoint.",
+  "version": "0.1.0+codex.20260927044219",
+  "description": "notifyd経由で、完了・失敗・要対応を日本語や改行付きの本文で通知します。",
   "author": {
     "name": "Local developer"
   },
   "skills": "./skills/",
   "interface": {
     "displayName": "Notifyd Notify",
-    "shortDescription": "Send agent notifications through notifyd.",
-    "longDescription": "Adds the notifyd-notify skill for sending authenticated completion, failure, and action-needed notifications.",
+    "shortDescription": "notifydで作業結果を通知。改行・添付・確認ボタンに対応。",
+    "longDescription": "notifyd-notifyスキルで完了・失敗・要対応を通知します。日本語と改行付きの本文、必要に応じた添付や確認ボタンに対応します。",
     "developerName": "Local developer",
     "category": "Productivity",
     "capabilities": [],
-    "defaultPrompt": "Use the notifyd-notify skill to send a concise task notification."
+    "defaultPrompt": "notifyd-notifyスキルで、作業結果と確認事項を改行して日本語で通知してください。"
   }
 }
