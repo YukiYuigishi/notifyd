@@ -29,6 +29,7 @@ const validNotification: NotificationInput = {
 let requestNumber = 0
 let testTime = Date.now()
 let discordFetch: ReturnType<typeof vi.fn>
+let outgoingRequests: Request[]
 
 type DiscordPayload = {
   embeds: Array<{
@@ -112,12 +113,26 @@ function makeFile(size: number, name = 'report.txt'): File {
   return new File([new Uint8Array(size)], name, { type: 'text/plain' })
 }
 
+function useRealRequestTransport(responses: Array<Response | Error>): void {
+  discordFetch.mockImplementation(
+    (input: RequestInfo | URL, init?: RequestInit) => {
+      const request = new Request(input, init)
+      outgoingRequests.push(request)
+      const response = responses.shift() ?? new Response(null, { status: 204 })
+      return response instanceof Error
+        ? Promise.reject(response)
+        : Promise.resolve(response)
+    },
+  )
+}
+
 beforeEach(() => {
   // rateLimitMiddleware is intentionally a process-local singleton. Move the
   // clock beyond its window before every test so credentials do not bleed over.
   vi.useFakeTimers({ toFake: ['Date'] })
   testTime += 60_001
   vi.setSystemTime(new Date(testTime))
+  outgoingRequests = []
   discordFetch = vi.fn().mockResolvedValue(new Response(null, { status: 204 }))
   vi.stubGlobal('fetch', discordFetch)
 })
@@ -193,6 +208,75 @@ describe('Discord sender target selection', () => {
         error: 'server_misconfigured',
       })
       expect(discordFetch).not.toHaveBeenCalled()
+    },
+  )
+
+  it.each([
+    {
+      name: 'Bot',
+      bindings: botBindings,
+      url: `https://discord.com/api/v10/channels/${botChannelId}/messages`,
+      authorization: `Bot ${botToken}`,
+    },
+    {
+      name: 'Webhook',
+      bindings: webhookBindings,
+      url: webhookUrl,
+      authorization: null,
+    },
+  ])(
+    'constructs a valid real Request for a successful $name delivery',
+    async ({ bindings, url, authorization }) => {
+      useRealRequestTransport([new Response(null, { status: 204 })])
+
+      const response = await notifyRequest(bindings, validNotification)
+
+      expect(response.status).toBe(204)
+      expect(outgoingRequests).toHaveLength(1)
+      expect(outgoingRequests[0].url).toBe(url)
+      expect(outgoingRequests[0].method).toBe('POST')
+      expect(outgoingRequests[0].redirect).toBe('manual')
+      expect(outgoingRequests[0].headers.get('Authorization')).toBe(
+        authorization,
+      )
+    },
+  )
+
+  it.each([
+    {
+      name: 'Bot',
+      bindings: botBindings,
+      url: `https://discord.com/api/v10/channels/${botChannelId}/messages`,
+      authorization: `Bot ${botToken}`,
+    },
+    {
+      name: 'Webhook',
+      bindings: webhookBindings,
+      url: webhookUrl,
+      authorization: null,
+    },
+  ])(
+    'rejects an unexpected $name redirect without following it',
+    async ({ bindings, url, authorization }) => {
+      const redirectUrl = 'https://attacker.example/redirect-target'
+      useRealRequestTransport([
+        new Response(null, {
+          status: 302,
+          headers: { Location: redirectUrl },
+        }),
+      ])
+
+      const response = await notifyRequest(bindings, validNotification)
+
+      expect(response.status).toBe(502)
+      expect(discordFetch).toHaveBeenCalledTimes(1)
+      expect(outgoingRequests).toHaveLength(1)
+      expect(outgoingRequests[0].url).toBe(url)
+      expect(outgoingRequests[0].url).not.toBe(redirectUrl)
+      expect(outgoingRequests[0].redirect).toBe('manual')
+      expect(outgoingRequests[0].headers.get('Authorization')).toBe(
+        authorization,
+      )
     },
   )
 })

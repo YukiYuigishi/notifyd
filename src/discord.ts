@@ -175,7 +175,7 @@ export async function sendToDiscord(
         headers,
         body,
         signal: controller.signal,
-        redirect: 'error',
+        redirect: 'manual',
       })
       if (response.ok) {
         await response.body?.cancel()
