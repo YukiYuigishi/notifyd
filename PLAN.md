@@ -10,13 +10,17 @@ on the Worker. TypeScript, Hono, pnpm, Biome, Vitest and Wrangler are the stack.
 
 - Webhook MVP and portable notification Plugin are implemented (001–003).
 - Discord HTTP interactions (004) and Bot delivery / sender hardening (005) are
-  implemented, reviewed and locally verified (67 Worker tests).
+  implemented, reviewed and locally verified (71 Worker tests).
 - Current decisions, verification and remaining work: [integration issue](issues/006-004-005-integration.md).
 - Existing uncommitted edits in 004 and the untracked 005 issue are preserved
   separately from implementation commits.
-- Next operational step after verification: register production Secrets, install
-  the Discord App/Bot, deploy, configure the Interactions Endpoint and register
-  the Slash Command. Production delivery has not been verified in this task.
+- Production is running the corrected implementation from `ffe4946`; real JSON
+  notification and attachment delivery plus API rejection checks passed. An
+  initial failure was rolled back before fixing a Workers redirect-mode
+  incompatibility. See [deployment issue](issues/007-production-deployment.md).
+- Next: configure a valid Bot token and allowed user IDs for Bot delivery and
+  positive Discord Interaction verification. The existing Bot credential
+  returns HTTP 401; production currently uses the working Webhook transport.
 
 ## API and delivery
 
