@@ -65,6 +65,9 @@ and roll back to the recorded previous version if deployed behavior is faulty.
 
 ## Current state
 
+- Follow-up: updated credentials are valid and Bot/Interaction activation is now
+  tracked in [issue 008](008-bot-production-activation.md). The original credential
+  blocker below describes the state at completion of this deployment task.
 - User explicitly authorized deployment, live verification and rollback on faulty behavior.
 - The first deployment failed real notification verification and was rolled back immediately; rollback recovery was verified before any retry.
 - Production is now running the corrected `ffe4946` implementation after all production smoke checks passed. Existing Secrets were preserved throughout.

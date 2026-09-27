@@ -18,9 +18,10 @@ on the Worker. TypeScript, Hono, pnpm, Biome, Vitest and Wrangler are the stack.
   notification and attachment delivery plus API rejection checks passed. An
   initial failure was rolled back before fixing a Workers redirect-mode
   incompatibility. See [deployment issue](issues/007-production-deployment.md).
-- Next: configure a valid Bot token and allowed user IDs for Bot delivery and
-  positive Discord Interaction verification. The existing Bot credential
-  returns HTTP 401; production currently uses the working Webhook transport.
+- Bot delivery and Interaction configuration are live. Real JSON, attachment
+  and button delivery, Discord signed Ping validation and `/notifyd` registration
+  passed. Final acknowledgement/modal/slash-command checks await user operation:
+  [Bot production activation](issues/008-bot-production-activation.md).
 
 ## API and delivery
 
