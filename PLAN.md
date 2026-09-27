@@ -26,6 +26,8 @@ on the Worker. TypeScript, Hono, pnpm, Biome, Vitest and Wrangler are the stack.
 - [Notification skill refresh](issues/009-notification-skill-japanese-multiline.md)
   is complete: Japanese/multiline examples, current API guidance and local plugin
   reinstall verified. The installer refreshes existing installations.
+- Updated skill is also installed and enabled on [dev1](issues/010-dev1-skill-installation.md);
+  an authenticated notification from that host returned HTTP 204.
 
 ## API and delivery
 
