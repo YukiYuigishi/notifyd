@@ -81,6 +81,13 @@ Interactions, and restore the working Webhook version if production is faulty.
 - Action-needed notification sent through the notifyd skill using the configured
   `/home/arial/.bashrc` environment: HTTP 204. User was also asked for the three
   manual checks in chat.
+- On 2026-09-27 the user confirmed all three real Discord checks succeeded:
+  1. 実機テスト①: 確認 changed the message to `Acknowledged.`.
+  2. 実機テスト②: attachment inspection and feedback modal submission succeeded.
+  3. `/notifyd` returned `notifyd is connected`.
+  These are user-observed results, complementing the automated production checks.
+- Completion notification sent through notifyd after the user's confirmation:
+  HTTP 204. No additional production configuration or code changes were made.
 
 ## Operational references
 
@@ -93,13 +100,8 @@ Interactions, and restore the working Webhook version if production is faulty.
 
 ## Current state
 
-- Production activation passed after the guarded retry; normal Bot delivery is working.
-- Pending user checks in the configured notification channel:
-  1. 実機テスト①: press 確認; expect `Acknowledged.` and removed buttons.
-  2. 実機テスト②: inspect attachment; press フィードバック and submit `動作確認OK`;
-     expect the comment on the original message and removed buttons.
-  3. Run `/notifyd`; expect an ephemeral `notifyd is connected` response.
-- These real user interactions are not yet claimed as verified. A reported service
-  fault remains subject to the authorized rollback policy.
-- No additional environment setup is needed. Existing user edits in issues 004/005
-  and local environment files are untouched.
+- Complete: production activation, automated checks and user-operated live
+  acknowledgement, attachment/feedback modal and slash-command verification passed.
+- No remaining user actions or known blockers for this deployment. No further
+  rollback is needed; the successful Bot version remains deployed.
+- Existing user edits in issues 004/005 and local environment files are untouched.

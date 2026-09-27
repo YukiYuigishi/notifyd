@@ -20,7 +20,8 @@ on the Worker. TypeScript, Hono, pnpm, Biome, Vitest and Wrangler are the stack.
   incompatibility. See [deployment issue](issues/007-production-deployment.md).
 - Bot delivery and Interaction configuration are live. Real JSON, attachment
   and button delivery, Discord signed Ping validation and `/notifyd` registration
-  passed. Final acknowledgement/modal/slash-command checks await user operation:
+  passed. The user also confirmed acknowledgement, attachment/feedback modal and
+  `/notifyd` behavior in Discord; deployment and live verification are complete:
   [Bot production activation](issues/008-bot-production-activation.md).
 
 ## API and delivery
