@@ -11,6 +11,7 @@ const bindings: AppEnv['Bindings'] = {
 }
 
 let requestNumber = 0
+let testTime = Date.now()
 let discordFetch: ReturnType<typeof vi.fn>
 
 async function makeRequest(
@@ -57,6 +58,8 @@ const validNotification: NotificationInput = {
 }
 
 beforeEach(() => {
+  testTime += 61_000
+  vi.spyOn(Date, 'now').mockReturnValue(testTime)
   discordFetch = vi.fn().mockResolvedValue(new Response(null, { status: 204 }))
   vi.stubGlobal('fetch', discordFetch)
 })
@@ -116,9 +119,17 @@ describe('notification validation', () => {
     )
 
     const [, init] = discordFetch.mock.calls[0] as [string, RequestInit]
-    expect(JSON.parse(init.body as string)).toEqual(
-      buildDiscordPayload(validNotification),
+    const payload = JSON.parse(init.body as string)
+    expect(payload.embeds[0]).toMatchObject({
+      title: '✅ Implementation completed',
+      description: validNotification.summary,
+      timestamp: expect.any(String),
+    })
+    expect(response.headers.get('X-Notification-ID')).toMatch(/^[0-9a-f-]{36}$/)
+    expect(payload.embeds[0].footer.text).toContain(
+      `id: ${response.headers.get('X-Notification-ID')}`,
     )
+    expect(payload.allowed_mentions).toEqual({ parse: [] })
   })
 
   it.each([
@@ -209,7 +220,7 @@ describe('Discord delivery', () => {
   })
 
   it.each([400, 500])('maps Discord HTTP %s to 502', async (status) => {
-    discordFetch.mockResolvedValueOnce(new Response(null, { status }))
+    discordFetch.mockImplementation(async () => new Response(null, { status }))
 
     const response = await notifyRequest(validNotification)
 
@@ -217,6 +228,7 @@ describe('Discord delivery', () => {
     await expect(response.json()).resolves.toEqual({
       error: 'discord_webhook_failed',
     })
+    expect(discordFetch).toHaveBeenCalledTimes(status === 500 ? 3 : 1)
   })
 
   it('maps Discord network failures to 502', async () => {

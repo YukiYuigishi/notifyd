@@ -1,36 +1,27 @@
 import { createMiddleware } from 'hono/factory'
 import type { AppEnv } from '../types'
 
-type RateLimitOptions = {
-  limit: number
-  windowMs: number
-}
-
-const defaultOptions: RateLimitOptions = {
-  limit: 30,
-  windowMs: 60_000,
-}
-
-function requestKey(request: Request): string {
-  return request.headers.get('CF-Connecting-IP') ?? 'global'
-}
-
-export function createRateLimitMiddleware(
-  options: RateLimitOptions = defaultOptions,
-) {
+// Isolate-local abuse guard; not a distributed quota.
+export function createRateLimitMiddleware() {
   const requests = new Map<string, number[]>()
+  const windowMs = 60_000
 
   return createMiddleware<AppEnv>(async (c, next) => {
     const now = Date.now()
-    const key = requestKey(c.req.raw)
+    const sender = c.get('sender')
+    const key = sender.rateLimitKey
+    for (const [bucket, timestamps] of requests) {
+      if (now - timestamps[timestamps.length - 1] >= windowMs)
+        requests.delete(bucket)
+    }
     const recentRequests = (requests.get(key) ?? []).filter(
-      (timestamp) => now - timestamp < options.windowMs,
+      (timestamp) => now - timestamp < windowMs,
     )
 
-    if (recentRequests.length >= options.limit) {
+    if (recentRequests.length >= sender.rateLimit) {
       const retryAfter = Math.max(
         1,
-        Math.ceil((options.windowMs - (now - recentRequests[0])) / 1000),
+        Math.ceil((windowMs - (now - recentRequests[0])) / 1000),
       )
       c.header('Retry-After', String(retryAfter))
       return c.json({ error: 'rate_limited' }, 429)

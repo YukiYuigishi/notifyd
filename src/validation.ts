@@ -76,15 +76,10 @@ function validateUrl(value: string | undefined): string | undefined {
   return value
 }
 
-export async function parseNotificationRequest(
+async function readLimitedBody(
   request: Request,
-): Promise<NotificationInput> {
-  const contentType = request.headers.get('Content-Type') ?? ''
-  const mediaType = contentType.split(';', 1)[0]?.trim().toLowerCase()
-  if (mediaType !== 'application/json') {
-    throw new RequestValidationError('content_type_must_be_json', 400)
-  }
-
+  limit: number,
+): Promise<Uint8Array<ArrayBuffer>> {
   const contentLengthHeader = request.headers.get('Content-Length')
   if (contentLengthHeader !== null) {
     const normalizedContentLength = contentLengthHeader.trim()
@@ -95,19 +90,39 @@ export async function parseNotificationRequest(
     ) {
       throw new RequestValidationError('invalid_content_length', 400)
     }
-    if (
-      !Number.isFinite(contentLength) ||
-      contentLength > requestLimits.bodyBytes
-    ) {
+    if (!Number.isFinite(contentLength) || contentLength > limit) {
       throw new RequestValidationError('body_too_large', 413)
     }
   }
 
-  const rawBody = await request.text()
-  if (new TextEncoder().encode(rawBody).byteLength > requestLimits.bodyBytes) {
-    throw new RequestValidationError('body_too_large', 413)
+  const reader = request.body?.getReader()
+  if (!reader) return new Uint8Array()
+  const chunks: Uint8Array[] = []
+  let size = 0
+  try {
+    while (true) {
+      const { done, value } = await reader.read()
+      if (done) break
+      size += value.byteLength
+      if (size > limit) {
+        await reader.cancel()
+        throw new RequestValidationError('body_too_large', 413)
+      }
+      chunks.push(value)
+    }
+  } finally {
+    reader.releaseLock()
   }
+  const body = new Uint8Array(size)
+  let offset = 0
+  for (const chunk of chunks) {
+    body.set(chunk, offset)
+    offset += chunk.byteLength
+  }
+  return body
+}
 
+function parseNotification(rawBody: string): NotificationInput {
   let parsed: unknown
   try {
     parsed = JSON.parse(rawBody)
@@ -126,6 +141,8 @@ export async function parseNotificationRequest(
     'summary',
     'url',
     'source',
+    'metadata',
+    'feedback',
   ])
   if (Object.keys(parsed).some((field) => !allowedFields.has(field))) {
     throw new RequestValidationError('unknown_field', 422)
@@ -146,6 +163,30 @@ export async function parseNotificationRequest(
   const summary = validateText(parsed, 'summary', requestLimits.summaryLength)
   const source = validateText(parsed, 'source', requestLimits.sourceLength)
   const url = validateUrl(validateText(parsed, 'url', requestLimits.urlLength))
+  let metadata: NotificationInput['metadata']
+  if (parsed.metadata !== undefined) {
+    if (
+      !isRecord(parsed.metadata) ||
+      Object.keys(parsed.metadata).some(
+        (key) => !['environment', 'workflow', 'run_id', 'commit'].includes(key),
+      )
+    ) {
+      throw new RequestValidationError('invalid_metadata', 422)
+    }
+    metadata = {}
+    for (const key of [
+      'environment',
+      'workflow',
+      'run_id',
+      'commit',
+    ] as const) {
+      const value = validateText(parsed.metadata, key, 100)
+      if (value !== undefined) metadata[key] = value
+    }
+  }
+  if (parsed.feedback !== undefined && typeof parsed.feedback !== 'boolean') {
+    throw new RequestValidationError('invalid_feedback', 422)
+  }
 
   return {
     status,
@@ -154,5 +195,72 @@ export async function parseNotificationRequest(
     ...(summary === undefined ? {} : { summary }),
     ...(url === undefined ? {} : { url }),
     ...(source === undefined ? {} : { source }),
+    ...(metadata === undefined ? {} : { metadata }),
+    ...(parsed.feedback === undefined ? {} : { feedback: parsed.feedback }),
   }
+}
+
+export async function parseNotificationRequest(
+  request: Request,
+): Promise<{ notification: NotificationInput; files: File[] }> {
+  const contentType = request.headers.get('Content-Type') ?? ''
+  const mediaType = contentType.split(';', 1)[0]?.trim().toLowerCase()
+  if (mediaType === 'application/json') {
+    const bytes = await readLimitedBody(request, requestLimits.bodyBytes)
+    return {
+      notification: parseNotification(new TextDecoder().decode(bytes)),
+      files: [],
+    }
+  }
+  if (mediaType !== 'multipart/form-data') {
+    throw new RequestValidationError('unsupported_content_type', 400)
+  }
+  const bytes = await readLimitedBody(request, requestLimits.multipartBytes)
+  let form: FormData
+  try {
+    form = await new Response(bytes, {
+      headers: { 'Content-Type': contentType },
+    }).formData()
+  } catch {
+    throw new RequestValidationError('malformed_multipart', 400)
+  }
+  if ([...form.keys()].some((key) => key !== 'payload' && key !== 'files')) {
+    throw new RequestValidationError('unknown_field', 422)
+  }
+  const payloads = form.getAll('payload')
+  if (payloads.length !== 1 || typeof payloads[0] !== 'string') {
+    throw new RequestValidationError('invalid_payload', 422)
+  }
+  if (
+    new TextEncoder().encode(payloads[0]).byteLength > requestLimits.bodyBytes
+  ) {
+    throw new RequestValidationError('payload_too_large', 413)
+  }
+  const files = form.getAll('files')
+  if (files.length > requestLimits.fileCount)
+    throw new RequestValidationError('too_many_files', 422)
+  let total = 0
+  const attachments: File[] = []
+  for (const file of files) {
+    if (
+      typeof file === 'string' ||
+      !file.name ||
+      file.name.length > 100 ||
+      /[/\\]/.test(file.name) ||
+      [...file.name].some(
+        (char) => char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127,
+      )
+    ) {
+      throw new RequestValidationError('invalid_file', 422)
+    }
+    total += file.size
+    if (
+      file.size > requestLimits.fileBytes ||
+      total > requestLimits.totalFileBytes
+    ) {
+      throw new RequestValidationError('files_too_large', 413)
+    }
+    attachments.push(file)
+  }
+  return { notification: parseNotification(payloads[0]), files: attachments }
 }

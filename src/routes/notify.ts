@@ -1,5 +1,5 @@
 import { Hono } from 'hono'
-import { sendToDiscord } from '../discord'
+import { getDiscordTarget, sendToDiscord } from '../discord'
 import type { AppEnv, NotificationInput } from '../types'
 import { parseNotificationRequest, RequestValidationError } from '../validation'
 
@@ -7,8 +7,9 @@ export const notifyRoutes = new Hono<AppEnv>()
 
 notifyRoutes.post('/notify', async (c) => {
   let notification: NotificationInput
+  let files: File[]
   try {
-    notification = await parseNotificationRequest(c.req.raw)
+    ;({ notification, files } = await parseNotificationRequest(c.req.raw))
   } catch (error) {
     if (error instanceof RequestValidationError) {
       return c.json({ error: error.message }, error.statusCode)
@@ -16,16 +17,37 @@ notifyRoutes.post('/notify', async (c) => {
     throw error
   }
 
-  const webhookUrl = c.env.DISCORD_WEBHOOK_URL
-  if (!webhookUrl) {
+  const sender = c.get('sender')
+  if (sender.projects && !sender.projects.includes(notification.project)) {
+    return c.json({ error: 'project_forbidden' }, 403)
+  }
+  const target = getDiscordTarget(c.env)
+  if (!target) {
     return c.json({ error: 'server_misconfigured' }, 500)
   }
+  if (notification.feedback && target.kind !== 'bot') {
+    return c.json({ error: 'feedback_requires_bot' }, 422)
+  }
+  const delivery = {
+    id: crypto.randomUUID(),
+    timestamp: new Date().toISOString(),
+    sender: sender.label,
+  }
+  c.header('X-Notification-ID', delivery.id)
 
   try {
-    await sendToDiscord(notification, webhookUrl)
-  } catch (error) {
-    console.error('Discord notification failed', error)
-    return c.json({ error: 'discord_webhook_failed' }, 502)
+    await sendToDiscord(notification, target, delivery, files)
+  } catch {
+    console.error('Discord notification failed')
+    return c.json(
+      {
+        error:
+          target.kind === 'webhook'
+            ? 'discord_webhook_failed'
+            : 'discord_delivery_failed',
+      },
+      502,
+    )
   }
 
   return c.body(null, 204)
