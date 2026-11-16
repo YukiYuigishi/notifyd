@@ -41,3 +41,16 @@ version and content.
 The known GitHub remote, local source and dev1 source contain the v1 API skill.
 No v2 distribution has yet been identified. This change cannot manufacture or
 claim a v2 update. Installer implementation and isolated verification are complete.
+
+## dev1 live verification (2026-11-16)
+
+- Installer patch deployed as dev1 commit `a5ae16e` (arial `17f2d12`).
+- Repository history, working edits and Codex config backed up under
+  `~/.local/state/notifyd-backups/20261116T134230Z` on dev1.
+- Ran with explicit `--skip-update` to preserve the reviewed local source and
+  existing uncommitted work. Real Codex install succeeded; enabled version
+  `0.1.0+codex.20260927044219` and all three cached plugin files verified.
+- All eight installer tests also passed on dev1. SHA-256 checks confirmed
+  existing PLAN.md and untracked issue011 were unchanged.
+- v2 rollout remains blocked on identifying the intended v2 source; asked user.
+  No claim of a v2 deployment, no OpenCode update, and no test notification sent.
